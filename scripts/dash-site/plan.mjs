@@ -31,6 +31,7 @@ export async function plan({ site, name, network, dryRun, brotli }, ds) {
   const hashes = [...bundle.chunks.keys()];
   const reader = await retry('connecting to Platform', () => evo.EvoReader.connect(core.readerConfig(network)));
   const live = await retry(`resolving ${name}`, () => core.resolveName(reader, name));
+  const fees = await evo.loadFeeModel(core.networkConfig(network));
   if (live.status === 'invalid' || live.status === 'unregistered') throw new Error(`${name} is ${live.status} on ${network}`);
   const present = new Set();
   if (live.site) {
@@ -47,7 +48,7 @@ export async function plan({ site, name, network, dryRun, brotli }, ds) {
     content: bundle.contentUri,
     brotli: Boolean(brotli),
     stats: bundle.stats,
-    firstPublish: core.estimateCredits(bundle).toString(),
+    firstPublish: core.estimateCredits(bundle, fees).toString(),
     live: {
       status: live.status,
       ...(live.site ? { siteId: live.site.id, revision: live.site.revision, content: live.site.content } : {}),
@@ -56,7 +57,7 @@ export async function plan({ site, name, network, dryRun, brotli }, ds) {
     storedChunks: present.size,
     missingChunks: missing.length,
     missingBytes: missing.reduce((sum, hash) => sum + bundle.chunks.get(hash).length, 0),
-    estimate: core.estimateCredits(bundle, missing).toString(),
+    estimate: core.estimateCredits(bundle, fees, missing).toString(),
     upToDate: live.status === 'ok' && live.site.content === bundle.contentUri,
   };
 }
