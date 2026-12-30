@@ -44,6 +44,7 @@ function scriptLinks(text, origins) {
     if (!dynamic) links.push(familyUrl(origins, key, path));
     else if (path.includes('?')) links.push(familyUrl(origins, key, path.split('?')[0]));
   }
+  links.push(...[...text.matchAll(/\bhref:\s*(['"])(\/[^'"]*)\1/g)].map((match) => match[2]));
   for (const [, key, path] of text.matchAll(/product:\s*'(\w+)',\s*path:\s*'([^']*)'/g)) links.push(familyUrl(origins, key, path));
   return links;
 }
@@ -111,7 +112,7 @@ export const allowedFor = (allow, url) => allow.find((entry) => entry.url === ur
 export function checkAllowList(allow, urls) {
   const problems = [];
   for (const { url, status, reason } of allow) {
-    if (!Number.isInteger(status) || !reason?.trim()) problems.push({ url, files: ['scripts/link-check/allow.json'], problem: 'an allow-list entry needs a status and a reason' });
+    if (!(status >= 100) || !reason?.trim()) problems.push({ url, files: ['scripts/link-check/allow.json'], problem: 'an allow-list entry needs an HTTP status and a reason' });
     if (!urls.some((candidate) => allowedFor([{ url }], candidate))) problems.push({ url, files: ['scripts/link-check/allow.json'], problem: 'nothing links here any more: remove the entry' });
   }
   return problems;
@@ -137,11 +138,14 @@ async function follow(start, { fetch, timeout }) {
   return { status: 0, error: 'too many redirects', moved };
 }
 
+/** Failures that may pass: no answer, rate limits and server errors. */
+export const transient = ({ status }) => status === 0 || status === 429 || status >= 500;
+
 /**
  * Checks one URL. A permanent redirect (301, 308) is a problem: the link should name the new address.
  * A temporary one (302, 303, 307) is not, as with a repository's /releases/latest, but where it leads must work.
  */
-export async function checkUrl(url, { fetch = globalThis.fetch, attempts = 3, timeout = 15_000, pause = 2_000 } = {}) {
+export async function checkUrl(url, { fetch = globalThis.fetch, attempts = 2, timeout = 15_000, pause = 2_000 } = {}) {
   let result;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
@@ -149,7 +153,7 @@ export async function checkUrl(url, { fetch = globalThis.fetch, attempts = 3, ti
     } catch (error) {
       result = { status: 0, error: error.name === 'TimeoutError' ? `no answer in ${timeout / 1000} s` : (error.cause?.code ?? error.cause?.message ?? error.message) };
     }
-    if (result.status !== 0 && result.status !== 429 && result.status < 500) break;
+    if (!transient(result)) break;
     if (attempt < attempts) await wait(Math.max(pause * attempt, Math.min(result.retryAfter ?? 0, 10) * 1000));
   }
   return result;
@@ -164,7 +168,7 @@ export function judge(result, allowed) {
 }
 
 /** Runs `work` over `items`, at most `limit` at once and `perHost` at once for any one host. */
-export async function pool(items, hostOf, work, { limit = 24, perHost = 4 } = {}) {
+export async function pool(items, hostOf, work, { limit = 24, perHost = 2 } = {}) {
   const queue = [...items];
   const busy = new Map();
   const running = new Set();

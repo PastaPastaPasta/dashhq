@@ -27,8 +27,8 @@ test('reads authored and script-resolved links from a page', () => {
 
 test('reads literal and family links from a script', () => {
   const js = `destination('A', 'radar', '/masternodes', 'x'); destination('B', 'radar', '/mn/'+raw, 'x'); destination('C', 'radar', '/find?q='+raw, 'x');
-    ({title:'D', product:'gov', path:'/names', href:'https://d.example/'})`;
-  assert.deepEqual(extract('hub.js', js, origins), ['https://d.example/', 'https://radar.dashhq.org/masternodes', 'https://radar.dashhq.org/find', 'https://gov.dashhq.org/names']);
+    ({title:'D', product:'gov', path:'/names', href:'https://d.example/'}, {href:'/identity/'})`;
+  assert.deepEqual(extract('hub.js', js, origins), ['https://d.example/', 'https://radar.dashhq.org/masternodes', 'https://radar.dashhq.org/find', '/identity/', 'https://gov.dashhq.org/names']);
 });
 
 test('still understands how this repository writes its links', () => {
@@ -72,7 +72,7 @@ test('a permanent redirect is a problem, a temporary one is not', async () => {
 test('retries server and network errors, not a plain 404', async () => {
   let calls = 0;
   const flaky = serve({ 'https://a.example/': () => (++calls < 3 ? reply(502) : reply(200)) });
-  assert.equal((await checkUrl('https://a.example/', { fetch: flaky, pause: 0 })).status, 200);
+  assert.equal((await checkUrl('https://a.example/', { fetch: flaky, attempts: 3, pause: 0 })).status, 200);
   assert.equal(calls, 3);
   let misses = 0;
   await checkUrl('https://a.example/', { fetch: serve({ 'https://a.example/': () => (misses++, reply(404)) }), pause: 0 });
@@ -89,6 +89,7 @@ test('an allow-list entry excuses one status and must stay in use', () => {
   assert.equal(judge({ status: 200 }, entry).stale, true);
   assert.deepEqual(checkAllowList([entry], ['https://gov.dashhq.org/names']), []);
   assert.equal(checkAllowList([{ ...entry, reason: '' }], []).length, 2);
+  assert.equal(checkAllowList([{ ...entry, status: 0 }], [entry.url]).length, 1);
 });
 
 test('limits requests to one host', async () => {

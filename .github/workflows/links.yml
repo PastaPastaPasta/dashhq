@@ -56,7 +56,7 @@ jobs:
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - run: |
-          issue=$(gh issue list --app github-actions --state open --limit 100 --json number,title --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          issue=$(gh api -X GET "repos/$GH_REPO/issues" -f state=open -f creator='github-actions[bot]' -f per_page=100 --jq 'map(select(.title == env.TITLE))[0].number // empty')
           if [ "$RESULT" = success ]; then
             if [ -n "$issue" ]; then gh issue close "$issue" --comment "The link check passes again: $RUN"; fi
             exit 0
