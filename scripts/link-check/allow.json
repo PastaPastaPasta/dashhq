@@ -1,0 +1,12 @@
+[
+  {
+    "url": "https://gov.dashhq.org/masternodes",
+    "status": 404,
+    "reason": "Governance is a single-page app on GitHub Pages: a browser gets the app from its 404.html and the page renders, but a client without JavaScript only sees HTTP 404. Remove once govhub publishes real files for its routes."
+  },
+  {
+    "url": "https://gov.dashhq.org/names",
+    "status": 404,
+    "reason": "Same as /masternodes: a client-side route that renders in a browser but always answers HTTP 404."
+  }
+]
