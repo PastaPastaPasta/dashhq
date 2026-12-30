@@ -17,7 +17,7 @@ jobs:
   check:
     name: Check links
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     outputs:
       report: ${{ steps.report.outputs.text }}
     steps:

@@ -6,7 +6,7 @@ const decode = (text) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").rep
 
 export function attributes(tag) {
   const out = {};
-  for (const [, name, , double, single] of tag.matchAll(/\s([\w:-]+)=("([^"]*)"|'([^']*)')/g)) out[name.toLowerCase()] = decode(double ?? single);
+  for (const [, name, double, single, bare] of tag.matchAll(/\s([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) out[name.toLowerCase()] = decode(double ?? single ?? bare);
   return out;
 }
 
@@ -76,14 +76,15 @@ export function collect(files, exists) {
     for (const link of extract(path, text, origins)) {
       if (NOT_LINKS.test(link)) continue;
       let url;
+      let problem;
       try {
         url = new URL(link, `${SITE}/${path}`);
+        if (url.origin === SITE) problem = localProblem(url, files, exists);
       } catch {
         problems.push({ url: link, files: [path], problem: 'not a valid URL' });
         continue;
       }
       if (url.origin === SITE) {
-        const problem = localProblem(url, files, exists);
         if (problem) problems.push({ url: link, files: [path], problem });
         continue;
       }

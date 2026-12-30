@@ -25,6 +25,10 @@ test('reads authored and script-resolved links from a page', () => {
   assert.deepEqual(extract('index.html', html, origins), ['https://a.example/og.png', 'https://b.example/?x=1&y=2', 'https://gov.dashhq.org/masternodes?network=mainnet', '/i.png']);
 });
 
+test('reads every way of writing an attribute', () => {
+  assert.deepEqual(extract('a.html', `<a href = "/a/">a</a><a class=x href=/b/>b</a><a href='/c/'>c</a>`, origins), ['/a/', '/b/', '/c/']);
+});
+
 test('reads literal and family links from a script', () => {
   const js = `destination('A', 'radar', '/masternodes', 'x'); destination('B', 'radar', '/mn/'+raw, 'x'); destination('C', 'radar', '/find?q='+raw, 'x');
     ({title:'D', product:'gov', path:'/names', href:'https://d.example/'}, {href:'/identity/'})`;
@@ -42,7 +46,7 @@ test('still understands how this repository writes its links', () => {
 
 test('checks links to this site against the tree', () => {
   const { external, problems } = site({
-    'index.html': '<a href="/directory/#one">a</a><a href="/directory/#two">b</a><a href="/directory">c</a><a href="https://dashhq.org/gone/">d</a><a href="#top">e</a><a href="https://x.example/#y">f</a>',
+    'index.html': '<a href="/directory/#one">a</a><a href="/directory/#two">b</a><a href="/directory">c</a><a href="https://dashhq.org/gone/">d</a><a href="#top">e</a><a href="https://x.example/#y">f</a><a href="/%ZZ">g</a>',
     'directory/index.html': '<li id="one"><a href="https://x.example/">x</a></li>',
     'hub.css': 'a{background:url("/missing.png")}',
   });
@@ -52,6 +56,7 @@ test('checks links to this site against the tree', () => {
     ['/directory', 'redirects: add the trailing slash'],
     ['https://dashhq.org/gone/', 'no such file: gone/index.html'],
     ['#top', 'no element with id "top" in index.html'],
+    ['/%ZZ', 'not a valid URL'],
     ['/missing.png', 'no such file: missing.png'],
   ]);
 });

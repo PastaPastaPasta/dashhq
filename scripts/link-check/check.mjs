@@ -22,7 +22,7 @@ const unsure = [...external.keys()].filter((url) => transient(results.get(url)))
 if (unsure.length) {
   console.log(`Checking ${unsure.length} again in a minute: ${unsure.join(' ')}`);
   await wait(60_000);
-  await check(unsure, { timeout: 30_000 });
+  await check(unsure, { attempts: 1, timeout: 30_000 });
 }
 for (const [url, result] of results) {
   const entry = allowedFor(allow, url);
